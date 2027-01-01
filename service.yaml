@@ -1,0 +1,125 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Parameters:
+  VpcId: {Type: 'AWS::EC2::VPC::Id'}
+  PublicSubnetA: {Type: 'AWS::EC2::Subnet::Id'}
+  PublicSubnetB: {Type: 'AWS::EC2::Subnet::Id'}
+  WebSecurityGroup: {Type: 'AWS::EC2::SecurityGroup::Id'}
+  AlbSecurityGroup: {Type: 'AWS::EC2::SecurityGroup::Id'}
+  Image:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+Resources:
+  Role:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: csl-ec2-role
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: ec2.amazonaws.com}
+            Action: sts:AssumeRole
+  Profile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles: [!Ref Role]
+  Launch:
+    Type: AWS::EC2::LaunchTemplate
+    Properties:
+      LaunchTemplateData:
+        MetadataOptions: {HttpTokens: required, HttpPutResponseHopLimit: 1}
+        CreditSpecification: {CpuCredits: standard}
+  Web:
+    Type: AWS::EC2::Instance
+    Properties:
+      LaunchTemplate: {LaunchTemplateId: !Ref Launch, Version: !GetAtt Launch.LatestVersionNumber}
+      InstanceType: t3.micro
+      ImageId: !Ref Image
+      IamInstanceProfile: !Ref Profile
+      Tags: [{Key: Name, Value: csl-web}]
+      NetworkInterfaces:
+        - DeviceIndex: '0'
+          AssociatePublicIpAddress: true
+          GroupSet: [!Ref WebSecurityGroup]
+          SubnetId: !Ref PublicSubnetA
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs: {Encrypted: true, DeleteOnTermination: true, VolumeType: gp3, VolumeSize: 8}
+      UserData:
+        Fn::Base64: |
+          #!/bin/bash
+          set -euo pipefail
+          dnf install -y httpd
+          printf 'Cloud Security Lab OK\n' > /var/www/html/index.html
+          systemctl enable --now httpd
+  Alb:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    Properties:
+      Name: csl-alb
+      Scheme: internet-facing
+      SecurityGroups: [!Ref AlbSecurityGroup]
+      Subnets: [!Ref PublicSubnetA, !Ref PublicSubnetB]
+  Target:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      Name: csl-tg
+      VpcId: !Ref VpcId
+      Protocol: HTTP
+      Port: 80
+      HealthCheckPath: /
+      Matcher: {HttpCode: '200'}
+      Targets: [{Id: !Ref Web}]
+  Acl:
+    Type: AWS::WAFv2::WebACL
+    Properties:
+      Name: csl-waf
+      Scope: REGIONAL
+      DefaultAction: {Allow: {}}
+      VisibilityConfig: {CloudWatchMetricsEnabled: true, SampledRequestsEnabled: true, MetricName: csl-waf}
+      Rules:
+        - Name: LabBlockPath
+          Priority: 0
+          Action: {Block: {}}
+          Statement:
+            ByteMatchStatement:
+              FieldToMatch: {UriPath: {}}
+              PositionalConstraint: EXACTLY
+              SearchString: /lab-block-test
+              TextTransformations: [{Priority: 0, Type: NONE}]
+          VisibilityConfig: {CloudWatchMetricsEnabled: true, SampledRequestsEnabled: true, MetricName: LabBlockPath}
+        - Name: Common
+          Priority: 1
+          OverrideAction: {Count: {}}
+          Statement:
+            ManagedRuleGroupStatement: {VendorName: AWS, Name: AWSManagedRulesCommonRuleSet}
+          VisibilityConfig: {CloudWatchMetricsEnabled: true, SampledRequestsEnabled: true, MetricName: Common}
+  Association:
+    Type: AWS::WAFv2::WebACLAssociation
+    Properties:
+      WebACLArn: !GetAtt Acl.Arn
+      ResourceArn: !Ref Alb
+  Listener:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    DependsOn: Association
+    Properties:
+      LoadBalancerArn: !Ref Alb
+      Port: 80
+      Protocol: HTTP
+      DefaultActions: [{Type: forward, TargetGroupArn: !Ref Target}]
+  WafLog:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: aws-waf-logs-csl, RetentionInDays: 1}
+  Logging:
+    Type: AWS::WAFv2::LoggingConfiguration
+    Properties:
+      ResourceArn: !GetAtt Acl.Arn
+      LogDestinationConfigs: [!Sub 'arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:${WafLog}']
+      RedactedFields:
+        - SingleHeader: {Name: authorization}
+        - SingleHeader: {Name: cookie}
+Outputs:
+  Host: {Value: !GetAtt Alb.DNSName}
+  Instance: {Value: !Ref Web}
+  Balancer: {Value: !GetAtt Alb.LoadBalancerFullName}
+  Group: {Value: !GetAtt Target.TargetGroupFullName}
+  Vpc: {Value: !Ref VpcId}

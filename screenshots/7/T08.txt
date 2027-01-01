@@ -1,0 +1,25 @@
+2027-01-01T05:37:17+00:00 csl-monitoring deletion requested
+2027-01-01T05:37:43+00:00 csl-monitoring DELETE_COMPLETE
+2027-01-01T05:37:45+00:00 csl-service deletion requested
+2027-01-01T05:39:03+00:00 csl-service DELETE_COMPLETE
+2027-01-01T05:39:06+00:00 csl-network deletion requested
+2027-01-01T05:39:32+00:00 csl-network DELETE_COMPLETE
+2027-01-01T05:39:33+00:00 csl-alerts deletion requested
+2027-01-01T05:39:41+00:00 describe-volumes 0
+2027-01-01T05:39:43+00:00 describe-snapshots 0
+2027-01-01T05:39:44+00:00 describe-network-interfaces 0
+2027-01-01T05:39:45+00:00 describe-vpcs 0
+2027-01-01T05:39:46+00:00 describe-flow-logs 0
+2027-01-01T05:39:47+00:00 Nonterminated lab instances 0
+2027-01-01T05:39:49+00:00 describe-load-balancers 0
+2027-01-01T05:39:50+00:00 describe-target-groups 0
+2027-01-01T05:39:56+00:00 list-web-acls 0
+2027-01-01T05:39:57+00:00 describe-log-groups 0
+2027-01-01T05:39:58+00:00 describe-alarms 0
+2027-01-01T05:39:59+00:00 list-dashboards 0
+2027-01-01T05:40:00+00:00 list-topics 0
+2027-01-01T05:40:01+00:00 list-subscriptions 1
+2027-01-01T05:40:02+00:00 Tagged Elastic IPs 0
+2027-01-01 05:40 UTC | One pending email subscription record remained for the deleted topic. No active subscriber or topic remained.
+The tag index still listed an instance, subnet and flow log. Direct EC2 checks showed the instance terminated, zero tagged subnets, zero tagged security groups, no tagged volumes and no tagged flow logs.
+Budget csl-monthly retained at USD 5 per month with three notifications. Actual account spend reported USD 0.00 at verification. Delayed charges may still post.

@@ -1,0 +1,5 @@
+2027-01-01 05:08 UTC | AWS IAM SimulateCustomPolicy
+Input: csl-audit-policy.json alone
+ec2:DescribeVpcs       allowed
+ec2:TerminateInstances implicitDeny
+AWS Access Analyzer ValidatePolicy (IDENTITY_POLICY) findings: []

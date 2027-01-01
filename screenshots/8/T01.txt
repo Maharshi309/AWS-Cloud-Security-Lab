@@ -1,0 +1,4 @@
+2027-01-01 05:13 UTC | EC2 DescribeRouteTables
+Stack csl-network, table csl-private-rt, ap-south-1
+Associations: 2
+Routes: 10.20.0.0/16 local

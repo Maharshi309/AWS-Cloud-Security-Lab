@@ -1,0 +1,23 @@
+digraph lab {
+ graph [bgcolor="white",fontname="DejaVu Sans",pad=.25,nodesep=.4,ranksep=.5]
+ node [shape=box,style="rounded,filled",fontname="DejaVu Sans",fontsize=11,color="#50789b",fillcolor="#eff6ff",margin="0.18,0.12"]
+ edge [fontname="DejaVu Sans",fontsize=10,color="#40576d",fontcolor="#334155"]
+ client [label="Browser"]
+ waf [label="Regional WAF • csl-waf\nBlock /lab-block-test",fillcolor="#ffefcf"]
+ subgraph cluster_vpc {
+ labeljust=l; fontsize=12;label="csl-vpc   10.20.0.0/16"; color="#8aa6bf";margin=18
+ alb [label="csl-alb • public A and B\n10.20.1.0/24 and 10.20.2.0/24"]
+ web [label="csl-web • public A\nIMDSv2 • encrypted EBS"]
+ private [label="Private A and B • local routes only\n10.20.11.0/24 and 10.20.12.0/24",fillcolor="#edf9f3"]
+ {rank=same; web;private}
+ alb -> web [label=" csl-tg • TCP 80 from ALB only"]
+ }
+ client -> alb [label=" HTTP 80 via IGW"]
+ waf -> alb [style=dashed,label=" inspects requests"]
+ cw [label="CloudWatch • csl-dashboard\nMetrics, WAF logs and VPC flow logs",fillcolor="#edf9f3"]
+ web -> cw [label=" EC2 metrics"]
+ alb -> cw [label=" ALB metrics"]
+ waf -> cw [label=" Logs and metrics"]
+ cw -> sns [label=" Blocked requests or low healthy host count"]
+ sns [label="csl-alerts • SNS topic"]
+}

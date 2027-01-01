@@ -1,0 +1,8 @@
+2027-01-01 05:19 UTC | Mumbai | bash verify.sh block
+ALB GET / -> HTTP 200, Cloud Security Lab OK
+Direct origin GET / -> no response, curl 28 after 6 seconds
+ALB GET /lab-block-test -> HTTP 403
+The target was still recovering from startup at this point.
+2027-01-01 05:21 UTC | AWS ELBv2 target-in-service waiter completed successfully
+ALB GET / -> HTTP 200, Cloud Security Lab OK
+EC2 checks: running t3.micro, IMDSv2 required, encrypted 8 GiB root volume.

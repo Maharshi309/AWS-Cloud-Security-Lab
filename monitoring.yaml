@@ -1,0 +1,87 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Parameters:
+  Vpc: {Type: String}
+  Instance: {Type: String}
+  Balancer: {Type: String}
+  Group: {Type: String}
+Resources:
+  Logs:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: /csl/vpc-flow-logs, RetentionInDays: 1}
+  Delivery:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: vpc-flow-logs.amazonaws.com}
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals: {'aws:SourceAccount': !Ref 'AWS::AccountId'}
+              ArnLike: {'aws:SourceArn': !Sub 'arn:aws:ec2:${AWS::Region}:${AWS::AccountId}:vpc-flow-log/*'}
+      Policies:
+        - PolicyName: Delivery
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: ['logs:CreateLogStream','logs:PutLogEvents','logs:DescribeLogStreams']
+                Resource: !GetAtt Logs.Arn
+  Flow:
+    Type: AWS::EC2::FlowLog
+    Properties:
+      ResourceId: !Ref Vpc
+      ResourceType: VPC
+      TrafficType: ALL
+      MaxAggregationInterval: 60
+      LogGroupName: !Ref Logs
+      DeliverLogsPermissionArn: !GetAtt Delivery.Arn
+  Blocked:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: csl-blocked
+      Namespace: AWS/WAFV2
+      MetricName: BlockedRequests
+      Dimensions:
+        - {Name: WebACL, Value: csl-waf}
+        - {Name: Region, Value: !Ref 'AWS::Region'}
+        - {Name: Rule, Value: ALL}
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Sub 'arn:aws:sns:${AWS::Region}:${AWS::AccountId}:csl-alerts']
+  Health:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: csl-healthy-hosts
+      Namespace: AWS/ApplicationELB
+      MetricName: HealthyHostCount
+      Dimensions:
+        - {Name: TargetGroup, Value: !Ref Group}
+        - {Name: LoadBalancer, Value: !Ref Balancer}
+      Statistic: Minimum
+      Period: 60
+      EvaluationPeriods: 2
+      Threshold: 1
+      ComparisonOperator: LessThanThreshold
+      TreatMissingData: breaching
+      AlarmActions: [!Sub 'arn:aws:sns:${AWS::Region}:${AWS::AccountId}:csl-alerts']
+  Dashboard:
+    Type: AWS::CloudWatch::Dashboard
+    Properties:
+      DashboardName: csl-dashboard
+      DashboardBody: !Sub |
+        {"widgets":[
+        {"type": "metric", "x": 0, "y": 0, "width": 12, "height": 6, "properties": {"title": "CPUUtilization", "region": "ap-south-1", "period": 300, "stat": "Average", "metrics": [["AWS/EC2", "CPUUtilization", "InstanceId", "${Instance}"]]}},
+        {"type": "metric", "x": 12, "y": 0, "width": 12, "height": 6, "properties": {"title": "StatusCheckFailed", "region": "ap-south-1", "period": 300, "stat": "Maximum", "metrics": [["AWS/EC2", "StatusCheckFailed", "InstanceId", "${Instance}"]]}},
+        {"type": "metric", "x": 0, "y": 6, "width": 12, "height": 6, "properties": {"title": "RequestCount", "region": "ap-south-1", "period": 300, "stat": "Sum", "metrics": [["AWS/ApplicationELB", "RequestCount", "LoadBalancer", "${Balancer}"]]}},
+        {"type": "metric", "x": 12, "y": 6, "width": 12, "height": 6, "properties": {"title": "HealthyHostCount", "region": "ap-south-1", "period": 300, "stat": "Minimum", "metrics": [["AWS/ApplicationELB", "HealthyHostCount", "LoadBalancer", "${Balancer}", "TargetGroup", "${Group}"]]}},
+        {"type": "metric", "x": 0, "y": 12, "width": 12, "height": 6, "properties": {"title": "TargetResponseTime", "region": "ap-south-1", "period": 300, "stat": "Average", "metrics": [["AWS/ApplicationELB", "TargetResponseTime", "LoadBalancer", "${Balancer}", "TargetGroup", "${Group}"]]}},
+        {"type": "metric", "x": 12, "y": 12, "width": 12, "height": 6, "properties": {"title": "HTTPCode_Target_5XX_Count", "region": "ap-south-1", "period": 300, "stat": "Sum", "metrics": [["AWS/ApplicationELB", "HTTPCode_Target_5XX_Count", "LoadBalancer", "${Balancer}", "TargetGroup", "${Group}"]]}},
+        {"type": "metric", "x": 0, "y": 18, "width": 12, "height": 6, "properties": {"title": "AllowedRequests", "region": "ap-south-1", "period": 300, "stat": "Sum", "metrics": [["AWS/WAFV2", "AllowedRequests", "WebACL", "csl-waf", "Region", "ap-south-1", "Rule", "ALL"]]}},
+        {"type": "metric", "x": 12, "y": 18, "width": 12, "height": 6, "properties": {"title": "BlockedRequests", "region": "ap-south-1", "period": 300, "stat": "Sum", "metrics": [["AWS/WAFV2", "BlockedRequests", "WebACL", "csl-waf", "Region", "ap-south-1", "Rule", "ALL"]]}}
+        ]}

@@ -1,0 +1,18 @@
+2027-01-01 05:19 UTC | ap-south-1
+CloudWatch GetDashboard confirmed eight widgets on csl-dashboard.
+WAF filter on BLOCK and /lab-block-test returned one matching event.
+VPC flow logs reported ACTIVE and SUCCESS. A sample contained 50 ACCEPT and 47 REJECT records.
+Both log groups use one-day retention.
+2027-01-01 05:20 UTC | CloudWatch GetMetricStatistics
+AWS/WAFV2 BlockedRequests, WebACL=csl-waf, Rule=ALL, Region=ap-south-1
+Dashboard period 300s, Sum 1.0.
+05:20:42 UTC | csl-blocked changed from OK to ALARM.
+Alarm history confirmed successful SNS action. Subscription was pending at test time. Email receipt unverified.
+05:24 UTC | csl-healthy-hosts recovered to OK. Minimum healthy host count was 1 for three consecutive one-minute periods.
+2027-01-01T05:35:44+00:00 | SNS confirmed subscribers 0, csl-blocked OK, GET /lab-block-test HTTP 403
+2027-01-01T05:37:04+00:00 | csl-blocked ALARM at 2027-01-01T11:06:42.030000+05:30
+Confirmed: 0 Pending: 1
+Successful alarm actions to csl-alerts: 1
+NumberOfMessagesPublished 1.0
+NumberOfNotificationsDelivered no datapoints yet
+NumberOfNotificationsFailed no datapoints yet

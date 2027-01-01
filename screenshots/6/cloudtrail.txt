@@ -1,0 +1,4 @@
+2027-01-01T05:29:32+00:00
+2027-01-01T10:42:06+05:30 CreateSecurityGroup csl-alb-sg
+2027-01-01T10:42:04+05:30 CreateSecurityGroup csl-web-sg
+2027-01-01T10:43:19+05:30 CreateRole csl-ec2-role (global IAM event)

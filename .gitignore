@@ -1,0 +1,12 @@
+.aws/
+.env*
+*.pem
+*.tfstate*
+.terraform/
+private/
+*credential*report*
+
+.codex/
+.agents/
+*.key
+__pycache__/
